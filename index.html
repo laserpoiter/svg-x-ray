@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVG X-Ray</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #111;
+      --surface: #161616;
+      --border: #2a2a2a;
+      --border-hover: #444;
+      --text: #888;
+      --text-dim: #3a3a3a;
+      --xray-bg: #ffffff;
+      --xray-stroke: #009CFF;
+    }
+
+    [data-theme="light"] {
+      --bg: #f2f2f0;
+      --surface: #e8e8e6;
+      --border: #ccc;
+      --border-hover: #999;
+      --text: #777;
+      --text-dim: #bbb;
+      --xray-bg: #ffffff;
+      --xray-stroke: #009CFF;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 10;
+    }
+
+    .topbar-title {
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    /* Lens size control */
+    .lens-control {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text);
+    }
+
+    .lens-control.visible {
+      display: flex;
+    }
+
+    .lens-label {
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 90px;
+      height: 2px;
+      background: var(--border);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 11px;
+      height: 11px;
+      background: #009CFF;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    /* Theme toggle */
+    .theme-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      white-space: nowrap;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--border-hover);
+    }
+
+    /* Reset button */
+    .reset-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      display: none;
+    }
+
+    .reset-btn.visible {
+      display: block;
+    }
+
+    .reset-btn:hover {
+      border-color: var(--border-hover);
+    }
+
+    /* Main area */
+    main {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 52px;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      border: 1.5px dashed var(--border);
+      border-radius: 16px;
+      padding: 80px 120px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      user-select: none;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      border-color: var(--border-hover);
+      background: var(--surface);
+    }
+
+    .upload-zone p {
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .upload-zone span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 6px;
+    }
+
+    /* Canvas */
+    #canvas {
+      display: none;
+      position: relative;
+      cursor: none;
+      width: calc(100vw - 32px);
+      height: calc(100vh - 64px);
+    }
+
+    .layer-normal {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 0;
+    }
+
+    .layer-normal svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* X-ray overlay */
+    .layer-xray {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      clip-path: circle(0px at -999px -999px);
+      background: var(--xray-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 0;
+    }
+
+    .layer-xray svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .layer-xray svg * {
+      fill: none !important;
+      stroke: var(--xray-stroke) !important;
+      stroke-width: var(--stroke-width, 0.8px) !important;
+      filter: none !important;
+      opacity: 1 !important;
+    }
+
+    /* Ring cursor */
+    #cursor-ring {
+      position: fixed;
+      pointer-events: none;
+      border-radius: 50%;
+      border: 1.5px solid rgba(0, 156, 255, 0.5);
+      transform: translate(-50%, -50%);
+      display: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <span class="topbar-title">SVG X-Ray</span>
+    <div class="topbar-controls">
+      <div class="lens-control" id="strokeControl">
+        <span class="lens-label">Stroke</span>
+        <input type="range" id="strokeSlider" min="1" max="20" value="8" step="1">
+      </div>
+      <div class="lens-control" id="lensControl">
+        <span class="lens-label">Lens</span>
+        <input type="range" id="radiusSlider" min="30" max="220" value="80">
+      </div>
+      <button class="reset-btn" id="resetBtn">Upload new</button>
+      <button class="theme-toggle" id="themeToggle">
+        <span id="themeIcon">&#9788;</span>
+        <span id="themeLabel">Light</span>
+      </button>
+    </div>
+  </div>
+
+  <main>
+    <div class="upload-zone" id="uploadZone">
+      <p>Drop an SVG file here or click to upload</p>
+      <span>Hover to reveal paths</span>
+      <input type="file" accept=".svg,image/svg+xml" id="fileInput" style="display:none">
+    </div>
+
+    <div id="canvas">
+      <div class="layer-normal" id="layerNormal"></div>
+      <div class="layer-xray" id="layerXray"></div>
+    </div>
+  </main>
+
+  <div id="cursor-ring"></div>
+
+  <script>
+    const uploadZone   = document.getElementById('uploadZone');
+    const fileInput    = document.getElementById('fileInput');
+    const canvas       = document.getElementById('canvas');
+    const layerNormal  = document.getElementById('layerNormal');
+    const layerXray    = document.getElementById('layerXray');
+    const lensControl    = document.getElementById('lensControl');
+    const strokeControl  = document.getElementById('strokeControl');
+    const strokeSlider   = document.getElementById('strokeSlider');
+    const radiusSlider   = document.getElementById('radiusSlider');
+    const resetBtn     = document.getElementById('resetBtn');
+    const themeToggle  = document.getElementById('themeToggle');
+    const themeIcon    = document.getElementById('themeIcon');
+    const themeLabel   = document.getElementById('themeLabel');
+    const cursorRing   = document.getElementById('cursor-ring');
+
+    let radius = 80;
+    let isDark = true;
+
+    // Smooth cursor state
+    let mouseX = -999, mouseY = -999;
+    let curX = -999, curY = -999;
+    let rafId = null;
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    function animateCursor() {
+      curX = lerp(curX, mouseX, 0.12);
+      curY = lerp(curY, mouseY, 0.12);
+
+      const rect = canvas.getBoundingClientRect();
+      const x = curX - rect.left;
+      const y = curY - rect.top;
+
+      layerXray.style.clipPath = `circle(${radius}px at ${x}px ${y}px)`;
+      cursorRing.style.left   = `${curX}px`;
+      cursorRing.style.top    = `${curY}px`;
+
+      rafId = requestAnimationFrame(animateCursor);
+    }
+
+    // Theme toggle
+    themeToggle.addEventListener('click', () => {
+      isDark = !isDark;
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      themeIcon.textContent  = isDark ? '\u2618' : '\u2600\uFE0F';
+      themeLabel.textContent = isDark ? 'Light' : 'Dark';
+    });
+
+    // Upload zone
+    uploadZone.addEventListener('click', () => fileInput.click());
+
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadZone.classList.add('drag-over');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('drag-over');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file && (file.type === 'image/svg+xml' || file.name.endsWith('.svg'))) {
+        loadSVG(file);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) loadSVG(file);
+    });
+
+    function loadSVG(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const svgContent = e.target.result;
+        layerNormal.innerHTML = svgContent;
+        layerXray.innerHTML   = svgContent;
+
+        // Remove hard-coded dimensions so CSS controls the size
+        [layerNormal, layerXray].forEach(layer => {
+          const svg = layer.querySelector('svg');
+          if (svg) {
+            svg.removeAttribute('width');
+            svg.removeAttribute('height');
+          }
+        });
+
+        uploadZone.style.display = 'none';
+        canvas.style.display     = 'block';
+        lensControl.classList.add('visible');
+        strokeControl.classList.add('visible');
+        resetBtn.classList.add('visible');
+      };
+      reader.readAsText(file);
+    }
+
+    // Mouse tracking
+    canvas.addEventListener('mouseenter', () => {
+      cursorRing.style.display = 'block';
+      if (!rafId) rafId = requestAnimationFrame(animateCursor);
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      cursorRing.style.display = 'none';
+      layerXray.style.clipPath = 'circle(0px at -999px -999px)';
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    // Stroke slider
+    strokeSlider.addEventListener('input', () => {
+      const val = parseFloat(strokeSlider.value) / 10;
+      layerXray.style.setProperty('--stroke-width', `${val}px`);
+    });
+
+    // Radius slider
+    radiusSlider.addEventListener('input', () => {
+      radius = parseInt(radiusSlider.value, 10);
+      cursorRing.style.width  = `${radius * 2}px`;
+      cursorRing.style.height = `${radius * 2}px`;
+    });
+
+
+    // Reset
+    resetBtn.addEventListener('click', () => {
+      layerNormal.innerHTML = '';
+      layerXray.innerHTML   = '';
+      fileInput.value       = '';
+      canvas.style.display  = 'none';
+      lensControl.classList.remove('visible');
+      strokeControl.classList.remove('visible');
+      resetBtn.classList.remove('visible');
+      uploadZone.style.display = 'block';
+      cursorRing.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
