@@ -1,193 +1,273 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SVG X-Ray</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
   <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg: #111;
-      --surface: #161616;
-      --border: #2a2a2a;
-      --border-hover: #444;
-      --text: #888;
-      --text-dim: #3a3a3a;
-      --xray-bg: #ffffff;
+      --bg:          #FAFAFA;
+      --surface:     #FFFFFF;
+      --border:      #E5E5E5;
+      --text:        #171717;
+      --text-muted:  #737373;
+      --text-faint:  #A3A3A3;
+      --toggle-on:   #171717;
+      --xray-bg:     #FFFFFF;
       --xray-stroke: #009CFF;
     }
 
-    [data-theme="light"] {
-      --bg: #f2f2f0;
-      --surface: #e8e8e6;
-      --border: #ccc;
-      --border-hover: #999;
-      --text: #777;
-      --text-dim: #bbb;
-      --xray-bg: #ffffff;
+    [data-theme="dark"] {
+      --bg:          #0D0D0D;
+      --surface:     #141414;
+      --border:      #262626;
+      --text:        #FAFAFA;
+      --text-muted:  #A3A3A3;
+      --text-faint:  #525252;
+      --toggle-on:   #FAFAFA;
+      --xray-bg:     #FFFFFF;
       --xray-stroke: #009CFF;
     }
 
-    html, body {
-      height: 100%;
-    }
+    html, body { height: 100%; }
 
     body {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 13px;
       background: var(--bg);
       color: var(--text);
-      font-family: system-ui, -apple-system, sans-serif;
       transition: background 0.2s, color 0.2s;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* Top bar */
+    /* ── Topbar ── */
     .topbar {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 52px;
+      inset: 0 0 auto 0;
+      height: 48px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 24px;
-      z-index: 10;
+      padding: 0 16px;
+      background: var(--bg);
+      z-index: 20;
+      transition: background 0.2s, border-color 0.2s;
     }
 
     .topbar-title {
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 500;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      color: var(--text-dim);
-    }
-
-    .topbar-controls {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
-
-    /* Lens size control */
-    .lens-control {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      font-size: 11px;
       color: var(--text);
+      letter-spacing: -0.01em;
     }
 
-    .lens-control.visible {
+    /* ── Grid menu button ── */
+    .menu-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
       display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: background 0.15s, color 0.15s;
     }
 
-    .lens-label {
+    .menu-btn:hover { background: var(--border); color: var(--text); }
+    .menu-btn.open  { background: var(--border); color: var(--text); }
+
+    .menu-btn svg rect { fill: currentColor; }
+
+    /* ── Floating panel ── */
+    .menu-panel {
+      position: fixed;
+      top: 56px;
+      right: 12px;
+      width: 256px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      z-index: 19;
+      transform-origin: top right;
+      transform: scale(0.95) translateY(-4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1.2), opacity 0.12s;
+    }
+
+    .menu-panel.open {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    /* ── Panel rows ── */
+    .menu-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+
+    .menu-label {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text);
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
+    .menu-label-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .menu-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 10px;
+    }
+
+    .menu-sub .menu-row { padding-left: 20px; }
+
+    /* ── Range sliders ── */
     input[type="range"] {
       -webkit-appearance: none;
-      width: 90px;
+      width: 100px;
       height: 2px;
       background: var(--border);
       border-radius: 2px;
       outline: none;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
-      width: 11px;
-      height: 11px;
-      background: #009CFF;
+      width: 14px;
+      height: 14px;
+      background: var(--text);
       border-radius: 50%;
       cursor: pointer;
+      border: 2px solid var(--surface);
+      box-shadow: 0 0 0 1px var(--border);
+      transition: background 0.15s;
     }
 
-    /* Theme toggle */
-    .theme-toggle {
+    input[type="range"]:hover::-webkit-slider-thumb {
+      box-shadow: 0 0 0 1px var(--text-faint);
+    }
+
+    /* ── Toggle switch ── */
+    .toggle-wrap {
       display: flex;
       align-items: center;
-      gap: 6px;
-      background: none;
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 11px;
-      padding: 5px 10px;
-      border-radius: 20px;
       cursor: pointer;
-      transition: border-color 0.2s;
-      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .theme-toggle:hover {
-      border-color: var(--border-hover);
+    .toggle-wrap input { display: none; }
+
+    .toggle-track {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      background: var(--border);
+      border-radius: 18px;
+      transition: background 0.2s;
     }
 
-    /* Reset button */
-    .reset-btn {
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      background: #fff;
+      border-radius: 50%;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s cubic-bezier(0.34, 1.2, 0.64, 1);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+
+    .toggle-wrap input:checked + .toggle-track {
+      background: var(--toggle-on);
+    }
+
+    .toggle-wrap input:checked + .toggle-track::after {
+      transform: translateX(14px);
+    }
+
+    /* ── Action button (upload new) ── */
+    .menu-action {
+      display: flex;
+      align-items: center;
+      width: 100%;
       background: none;
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 11px;
-      padding: 5px 10px;
-      border-radius: 20px;
+      border: none;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text-muted);
+      padding: 8px 10px;
+      border-radius: 8px;
       cursor: pointer;
-      transition: border-color 0.2s;
-      display: none;
+      transition: background 0.12s, color 0.12s;
+      text-align: left;
     }
 
-    .reset-btn.visible {
-      display: block;
+    .menu-action:hover {
+      background: var(--bg);
+      color: var(--text);
     }
 
-    .reset-btn:hover {
-      border-color: var(--border-hover);
-    }
+    /* ── svg-only visibility ── */
+    .svg-only { display: none; }
+    .svg-only.visible { display: flex; }
+    .svg-only.block.visible { display: block; }
 
-    /* Main area */
+    /* ── Main ── */
     main {
       height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding-top: 52px;
+      padding-top: 48px;
     }
 
-    /* Upload zone */
+    /* ── Upload zone ── */
     .upload-zone {
-      border: 1.5px dashed var(--border);
-      border-radius: 16px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
       padding: 80px 120px;
       text-align: center;
       cursor: pointer;
-      transition: border-color 0.2s, background 0.2s;
       user-select: none;
+      transition: border-color 0.15s, background 0.15s;
     }
 
     .upload-zone:hover,
     .upload-zone.drag-over {
-      border-color: var(--border-hover);
+      border-color: var(--text-faint);
       background: var(--surface);
     }
 
-    .upload-zone p {
-      color: var(--text);
-      font-size: 14px;
-    }
+    .upload-zone p    { font-size: 13px; color: var(--text); font-weight: 500; }
+    .upload-zone span { display: block; font-size: 12px; color: var(--text-faint); margin-top: 4px; }
 
-    .upload-zone span {
-      display: block;
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-top: 6px;
-    }
-
-    /* Canvas */
+    /* ── Canvas ── */
     #canvas {
       display: none;
       position: relative;
@@ -197,21 +277,15 @@
     }
 
     .layer-normal {
-      width: 100%;
-      height: 100%;
+      width: 100%; height: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
       line-height: 0;
     }
 
-    .layer-normal svg {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
+    .layer-normal svg { display: block; width: 100%; height: 100%; }
 
-    /* X-ray overlay */
     .layer-xray {
       position: absolute;
       inset: 0;
@@ -224,26 +298,54 @@
       line-height: 0;
     }
 
-    .layer-xray svg {
+    .layer-xray svg { display: block; width: 100%; height: 100%; }
+
+    /* ── Magnifier layer ── */
+    .layer-magnifier {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      clip-path: circle(0px at -999px -999px);
+      background: var(--xray-bg);
+      overflow: hidden;
+    }
+
+    .layer-magnifier svg {
       display: block;
       width: 100%;
       height: 100%;
+      will-change: transform;
     }
 
-    .layer-xray svg * {
-      fill: none !important;
-      stroke: var(--xray-stroke) !important;
-      stroke-width: var(--stroke-width, 0.8px) !important;
-      filter: none !important;
-      opacity: 1 !important;
+    .layer-magnifier svg *:not(.anchor-dot) {
+      fill:         none !important;
+      stroke:       var(--xray-stroke) !important;
+      stroke-width: var(--stroke-width, 0.75px) !important;
+      filter:       none !important;
+      opacity:      1 !important;
     }
 
-    /* Ring cursor */
+    .layer-xray svg *:not(.anchor-dot) {
+      fill:         none !important;
+      stroke:       var(--xray-stroke) !important;
+      stroke-width: var(--stroke-width, 0.75px) !important;
+      filter:       none !important;
+      opacity:      1 !important;
+    }
+
+    .anchor-dot {
+      fill:         white !important;
+      stroke:       var(--xray-stroke) !important;
+      stroke-width: var(--dot-outline, 0.75px) !important;
+      vector-effect: none !important;
+    }
+
+    /* ── Cursor ring ── */
     #cursor-ring {
       position: fixed;
       pointer-events: none;
       border-radius: 50%;
-      border: 1.5px solid rgba(0, 156, 255, 0.5);
+      border: 1px solid rgba(0,156,255,0.4);
       transform: translate(-50%, -50%);
       display: none;
       z-index: 100;
@@ -254,21 +356,89 @@
 
   <div class="topbar">
     <span class="topbar-title">SVG X-Ray</span>
-    <div class="topbar-controls">
-      <div class="lens-control" id="strokeControl">
-        <span class="lens-label">Stroke</span>
-        <input type="range" id="strokeSlider" min="1" max="20" value="8" step="1">
-      </div>
-      <div class="lens-control" id="lensControl">
-        <span class="lens-label">Lens</span>
-        <input type="range" id="radiusSlider" min="30" max="220" value="80">
-      </div>
-      <button class="reset-btn" id="resetBtn">Upload new</button>
-      <button class="theme-toggle" id="themeToggle">
-        <span id="themeIcon">&#9788;</span>
-        <span id="themeLabel">Light</span>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="menu-btn" id="uploadBtn" aria-label="Upload SVG">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 9V2M4 5l3-3 3 3"/>
+          <path d="M2 11h10"/>
+        </svg>
+      </button>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu">
+        <svg width="12" height="12" viewBox="0 0 12 12">
+          <rect x="0" y="0" width="5" height="5" rx="1"/>
+          <rect x="7" y="0" width="5" height="5" rx="1"/>
+          <rect x="0" y="7" width="5" height="5" rx="1"/>
+          <rect x="7" y="7" width="5" height="5" rx="1"/>
+        </svg>
       </button>
     </div>
+  </div>
+
+  <div class="menu-panel" id="menuPanel">
+
+    <!-- Dark mode — always visible, top -->
+    <div class="menu-row">
+      <span class="menu-label">Dark mode</span>
+      <label class="toggle-wrap" id="themeToggleWrap">
+        <input type="checkbox" id="themeCheckbox">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+
+    <div class="menu-divider svg-only" id="divTop"></div>
+
+    <!-- Lens -->
+    <div class="menu-row svg-only">
+      <span class="menu-label">Lens size</span>
+      <input type="range" id="radiusSlider" min="30" max="220" value="80">
+    </div>
+
+    <!-- Stroke -->
+    <div class="menu-row svg-only">
+      <span class="menu-label">Stroke</span>
+      <input type="range" id="strokeSlider" min="1" max="20" value="8" step="1">
+    </div>
+
+    <div class="menu-divider svg-only"></div>
+
+    <!-- Anchor Points -->
+    <div class="menu-row svg-only">
+      <span class="menu-label">Anchor Points</span>
+      <label class="toggle-wrap">
+        <input type="checkbox" id="anchorCheckbox" checked>
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+
+    <div class="menu-sub" id="anchorSub">
+      <div class="menu-row">
+        <span class="menu-label-sub">Size</span>
+        <input type="range" id="dotSlider" min="1" max="10" value="5" step="0.5">
+      </div>
+      <div class="menu-row">
+        <span class="menu-label-sub">Outline</span>
+        <input type="range" id="dotOutlineSlider" min="0.1" max="3" value="0.75" step="0.1">
+      </div>
+    </div>
+
+    <div class="menu-divider svg-only"></div>
+
+    <!-- Magnifier -->
+    <div class="menu-row svg-only">
+      <span class="menu-label">Magnifier</span>
+      <label class="toggle-wrap">
+        <input type="checkbox" id="magnifierCheckbox">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+
+    <div class="menu-sub" id="magnifierSub" style="display:none">
+      <div class="menu-row">
+        <span class="menu-label-sub">Zoom</span>
+        <input type="range" id="zoomSlider" min="1.2" max="6" value="2" step="0.1">
+      </div>
+    </div>
+
   </div>
 
   <main>
@@ -277,159 +447,307 @@
       <span>Hover to reveal paths</span>
       <input type="file" accept=".svg,image/svg+xml" id="fileInput" style="display:none">
     </div>
-
     <div id="canvas">
-      <div class="layer-normal" id="layerNormal"></div>
-      <div class="layer-xray" id="layerXray"></div>
+      <div class="layer-normal"     id="layerNormal"></div>
+      <div class="layer-xray"       id="layerXray"></div>
+      <div class="layer-magnifier"  id="layerMagnifier"></div>
     </div>
   </main>
 
   <div id="cursor-ring"></div>
 
   <script>
-    const uploadZone   = document.getElementById('uploadZone');
-    const fileInput    = document.getElementById('fileInput');
-    const canvas       = document.getElementById('canvas');
-    const layerNormal  = document.getElementById('layerNormal');
-    const layerXray    = document.getElementById('layerXray');
-    const lensControl    = document.getElementById('lensControl');
-    const strokeControl  = document.getElementById('strokeControl');
-    const strokeSlider   = document.getElementById('strokeSlider');
-    const radiusSlider   = document.getElementById('radiusSlider');
-    const resetBtn     = document.getElementById('resetBtn');
-    const themeToggle  = document.getElementById('themeToggle');
-    const themeIcon    = document.getElementById('themeIcon');
-    const themeLabel   = document.getElementById('themeLabel');
-    const cursorRing   = document.getElementById('cursor-ring');
+    const uploadZone       = document.getElementById('uploadZone');
+    const fileInput        = document.getElementById('fileInput');
+    const canvas           = document.getElementById('canvas');
+    const layerNormal      = document.getElementById('layerNormal');
+    const layerXray        = document.getElementById('layerXray');
+    const layerMagnifier   = document.getElementById('layerMagnifier');
+    const menuBtn          = document.getElementById('menuBtn');
+    const menuPanel        = document.getElementById('menuPanel');
+    const themeCheckbox    = document.getElementById('themeCheckbox');
+    const anchorCheckbox   = document.getElementById('anchorCheckbox');
+    const anchorSub          = document.getElementById('anchorSub');
+    const magnifierCheckbox  = document.getElementById('magnifierCheckbox');
+    const magnifierSub       = document.getElementById('magnifierSub');
+    const zoomSlider         = document.getElementById('zoomSlider');
+    const radiusSlider     = document.getElementById('radiusSlider');
+    const strokeSlider     = document.getElementById('strokeSlider');
+    const dotSlider        = document.getElementById('dotSlider');
+    const dotOutlineSlider = document.getElementById('dotOutlineSlider');
+    const uploadBtn        = document.getElementById('uploadBtn');
+    const cursorRing       = document.getElementById('cursor-ring');
+    const svgOnlyEls       = document.querySelectorAll('.svg-only');
 
-    let radius = 80;
-    let isDark = true;
+    let radius          = 80;
+    let isDark          = false;
+    let anchorsVisible  = true;
+    let dotScreenRadius = 5;
+    let menuOpen        = false;
+    let previewingLens  = false;
+    let magnifierMode   = false;
+    let zoomLevel       = 2;
 
-    // Smooth cursor state
-    let mouseX = -999, mouseY = -999;
-    let curX = -999, curY = -999;
-    let rafId = null;
+    function showCenteredPreview() {
+      if (canvas.style.display === 'none') return;
+      previewingLens = true;
+      const r = canvas.getBoundingClientRect();
+      layerXray.style.clipPath = `circle(${radius}px at ${r.width / 2}px ${r.height / 2}px)`;
+    }
 
+    function hideCenteredPreview() {
+      previewingLens = false;
+      if (!rafId) layerXray.style.clipPath = 'circle(0px at -999px -999px)';
+    }
+
+    function showFullPreview() {
+      if (canvas.style.display === 'none') return;
+      previewingLens = true;
+      layerXray.style.clipPath = 'circle(200vmax at 50% 50%)';
+    }
+
+    radiusSlider.addEventListener('mousedown', showCenteredPreview);
+    radiusSlider.addEventListener('mouseup',   hideCenteredPreview);
+
+    [strokeSlider, dotSlider, dotOutlineSlider].forEach(slider => {
+      slider.addEventListener('mousedown', showFullPreview);
+      slider.addEventListener('mouseup',   hideCenteredPreview);
+    });
+
+    zoomSlider.addEventListener('mousedown', showCenteredPreview);
+    zoomSlider.addEventListener('mouseup',   hideCenteredPreview);
+
+    // Smooth cursor
+    let mouseX = -999, mouseY = -999, curX = -999, curY = -999, rafId = null;
     function lerp(a, b, t) { return a + (b - a) * t; }
-
     function animateCursor() {
       curX = lerp(curX, mouseX, 0.12);
       curY = lerp(curY, mouseY, 0.12);
+      const r  = canvas.getBoundingClientRect();
+      const cx = curX - r.left;
+      const cy = curY - r.top;
 
-      const rect = canvas.getBoundingClientRect();
-      const x = curX - rect.left;
-      const y = curY - rect.top;
+      if (!previewingLens) {
+        if (magnifierMode) {
+          layerXray.style.clipPath        = 'circle(0px at -999px -999px)';
+          layerMagnifier.style.clipPath   = `circle(${radius}px at ${cx}px ${cy}px)`;
+          const magSvg = layerMagnifier.querySelector('svg');
+          if (magSvg) {
+            magSvg.style.transformOrigin = `${cx}px ${cy}px`;
+            magSvg.style.transform       = `scale(${zoomLevel})`;
+          }
+        } else {
+          layerMagnifier.style.clipPath  = 'circle(0px at -999px -999px)';
+          layerXray.style.clipPath       = `circle(${radius}px at ${cx}px ${cy}px)`;
+        }
+      }
 
-      layerXray.style.clipPath = `circle(${radius}px at ${x}px ${y}px)`;
-      cursorRing.style.left   = `${curX}px`;
-      cursorRing.style.top    = `${curY}px`;
-
+      cursorRing.style.left = `${curX}px`;
+      cursorRing.style.top  = `${curY}px`;
       rafId = requestAnimationFrame(animateCursor);
     }
 
-    // Theme toggle
-    themeToggle.addEventListener('click', () => {
-      isDark = !isDark;
-      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-      themeIcon.textContent  = isDark ? '\u2618' : '\u2600\uFE0F';
-      themeLabel.textContent = isDark ? 'Light' : 'Dark';
+    // Menu
+    menuBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      menuOpen = !menuOpen;
+      menuPanel.classList.toggle('open', menuOpen);
+      menuBtn.classList.toggle('open', menuOpen);
     });
-
-    // Upload zone
-    uploadZone.addEventListener('click', () => fileInput.click());
-
-    uploadZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      uploadZone.classList.add('drag-over');
-    });
-
-    uploadZone.addEventListener('dragleave', () => {
-      uploadZone.classList.remove('drag-over');
-    });
-
-    uploadZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      uploadZone.classList.remove('drag-over');
-      const file = e.dataTransfer.files[0];
-      if (file && (file.type === 'image/svg+xml' || file.name.endsWith('.svg'))) {
-        loadSVG(file);
+    document.addEventListener('click', e => {
+      if (menuOpen && !menuPanel.contains(e.target)) {
+        menuOpen = false;
+        menuPanel.classList.remove('open');
+        menuBtn.classList.remove('open');
       }
     });
 
-    fileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) loadSVG(file);
+    // Theme
+    themeCheckbox.addEventListener('change', () => {
+      isDark = themeCheckbox.checked;
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
     });
 
-    function loadSVG(file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const svgContent = e.target.result;
-        layerNormal.innerHTML = svgContent;
-        layerXray.innerHTML   = svgContent;
-
-        // Remove hard-coded dimensions so CSS controls the size
-        [layerNormal, layerXray].forEach(layer => {
-          const svg = layer.querySelector('svg');
-          if (svg) {
-            svg.removeAttribute('width');
-            svg.removeAttribute('height');
-          }
-        });
-
-        uploadZone.style.display = 'none';
-        canvas.style.display     = 'block';
-        lensControl.classList.add('visible');
-        strokeControl.classList.add('visible');
-        resetBtn.classList.add('visible');
-      };
-      reader.readAsText(file);
-    }
-
-    // Mouse tracking
-    canvas.addEventListener('mouseenter', () => {
-      cursorRing.style.display = 'block';
-      if (!rafId) rafId = requestAnimationFrame(animateCursor);
+    // Magnifier toggle
+    magnifierCheckbox.addEventListener('change', () => {
+      magnifierMode = magnifierCheckbox.checked;
+      magnifierSub.style.display = magnifierMode ? '' : 'none';
+      if (!magnifierMode) layerMagnifier.style.clipPath = 'circle(0px at -999px -999px)';
     });
 
-    canvas.addEventListener('mouseleave', () => {
-      cursorRing.style.display = 'none';
-      layerXray.style.clipPath = 'circle(0px at -999px -999px)';
-      cancelAnimationFrame(rafId);
-      rafId = null;
+    zoomSlider.addEventListener('input', () => {
+      zoomLevel = parseFloat(zoomSlider.value);
     });
 
-    canvas.addEventListener('mousemove', (e) => {
-      mouseX = e.clientX;
-      mouseY = e.clientY;
+    // Anchor toggle
+    anchorCheckbox.addEventListener('change', () => {
+      anchorsVisible = anchorCheckbox.checked;
+      anchorSub.style.display = anchorsVisible ? '' : 'none';
+      buildDotOverlay();
     });
 
-    // Stroke slider
-    strokeSlider.addEventListener('input', () => {
-      const val = parseFloat(strokeSlider.value) / 10;
-      layerXray.style.setProperty('--stroke-width', `${val}px`);
-    });
-
-    // Radius slider
+    // Sliders
     radiusSlider.addEventListener('input', () => {
       radius = parseInt(radiusSlider.value, 10);
       cursorRing.style.width  = `${radius * 2}px`;
       cursorRing.style.height = `${radius * 2}px`;
+      // update preview circle size live while dragging
+      if (previewingLens) showCenteredPreview();
+    });
+    strokeSlider.addEventListener('input', () => {
+      layerXray.style.setProperty('--stroke-width', `${parseFloat(strokeSlider.value) / 10}px`);
+    });
+    dotSlider.addEventListener('input', () => {
+      dotScreenRadius = parseFloat(dotSlider.value);
+      buildDotOverlay();
+    });
+    dotOutlineSlider.addEventListener('input', () => {
+      [layerXray, layerMagnifier].forEach(l => {
+        const svg = l.querySelector('svg');
+        if (svg) svg.style.setProperty('--dot-outline', `${dotOutlineSlider.value}px`);
+      });
     });
 
+    // Upload button (topbar) — resets if SVG already loaded
+    uploadBtn.addEventListener('click', () => {
+      if (canvas.style.display !== 'none') resetCanvas();
+      fileInput.click();
+    });
 
-    // Reset
-    resetBtn.addEventListener('click', () => {
-      layerNormal.innerHTML = '';
-      layerXray.innerHTML   = '';
+    // Upload zone
+    uploadZone.addEventListener('click', () => fileInput.click());
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+    uploadZone.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      const f = e.dataTransfer.files[0];
+      if (f && (f.type === 'image/svg+xml' || f.name.endsWith('.svg'))) loadSVG(f);
+    });
+    fileInput.addEventListener('change', e => { if (e.target.files[0]) loadSVG(e.target.files[0]); });
+
+    function loadSVG(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        layerNormal.innerHTML    = e.target.result;
+        layerXray.innerHTML      = e.target.result;
+        layerMagnifier.innerHTML = e.target.result;
+        [layerNormal, layerXray, layerMagnifier].forEach(l => {
+          const s = l.querySelector('svg');
+          if (s) { s.removeAttribute('width'); s.removeAttribute('height'); }
+        });
+        uploadZone.style.display = 'none';
+        canvas.style.display     = 'block';
+        svgOnlyEls.forEach(el => el.classList.add('visible'));
+        anchorsVisible = true;
+        anchorCheckbox.checked = true;
+        anchorSub.style.display = '';
+        requestAnimationFrame(() => buildDotOverlay());
+      };
+      reader.readAsText(file);
+    }
+
+    function resetCanvas() {
+      layerNormal.innerHTML    = '';
+      layerXray.innerHTML      = '';
+      layerMagnifier.innerHTML = '';
+      layerMagnifier.style.clipPath = 'circle(0px at -999px -999px)';
       fileInput.value       = '';
       canvas.style.display  = 'none';
-      lensControl.classList.remove('visible');
-      strokeControl.classList.remove('visible');
-      resetBtn.classList.remove('visible');
+      svgOnlyEls.forEach(el => el.classList.remove('visible'));
       uploadZone.style.display = 'block';
       cursorRing.style.display = 'none';
+      menuOpen = false;
+      menuPanel.classList.remove('open');
+      menuBtn.classList.remove('open');
+    }
+
+    // Mouse
+    canvas.addEventListener('mouseenter', () => {
+      previewingLens = false;
+      cursorRing.style.display = 'block';
+      cursorRing.style.width   = `${radius * 2}px`;
+      cursorRing.style.height  = `${radius * 2}px`;
+      if (!rafId) rafId = requestAnimationFrame(animateCursor);
     });
+    canvas.addEventListener('mouseleave', () => {
+      cursorRing.style.display = 'none';
+      layerXray.style.clipPath = 'circle(0px at -999px -999px)';
+      cancelAnimationFrame(rafId); rafId = null;
+    });
+    canvas.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+    // Anchor points
+    function extractAnchorPoints(d) {
+      const pts = [];
+      const re = /([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)/g;
+      let m, cx = 0, cy = 0, sx = 0, sy = 0;
+      while ((m = re.exec(d)) !== null) {
+        const cmd = m[1];
+        const n = (m[2].match(/-?[\d.]+(?:e[-+]?\d+)?/gi) || []).map(Number);
+        switch (cmd) {
+          case 'M': for (let i=0;i<n.length;i+=2){cx=n[i];cy=n[i+1];if(i===0){sx=cx;sy=cy;}pts.push([cx,cy]);} break;
+          case 'm': for (let i=0;i<n.length;i+=2){cx+=n[i];cy+=n[i+1];if(i===0){sx=cx;sy=cy;}pts.push([cx,cy]);} break;
+          case 'L': for (let i=0;i<n.length;i+=2){cx=n[i];cy=n[i+1];pts.push([cx,cy]);} break;
+          case 'l': for (let i=0;i<n.length;i+=2){cx+=n[i];cy+=n[i+1];pts.push([cx,cy]);} break;
+          case 'H': for (let i=0;i<n.length;i++){cx=n[i];pts.push([cx,cy]);} break;
+          case 'h': for (let i=0;i<n.length;i++){cx+=n[i];pts.push([cx,cy]);} break;
+          case 'V': for (let i=0;i<n.length;i++){cy=n[i];pts.push([cx,cy]);} break;
+          case 'v': for (let i=0;i<n.length;i++){cy+=n[i];pts.push([cx,cy]);} break;
+          case 'C': for (let i=0;i<n.length;i+=6){cx=n[i+4];cy=n[i+5];pts.push([cx,cy]);} break;
+          case 'c': for (let i=0;i<n.length;i+=6){cx+=n[i+4];cy+=n[i+5];pts.push([cx,cy]);} break;
+          case 'S': for (let i=0;i<n.length;i+=4){cx=n[i+2];cy=n[i+3];pts.push([cx,cy]);} break;
+          case 's': for (let i=0;i<n.length;i+=4){cx+=n[i+2];cy+=n[i+3];pts.push([cx,cy]);} break;
+          case 'Q': for (let i=0;i<n.length;i+=4){cx=n[i+2];cy=n[i+3];pts.push([cx,cy]);} break;
+          case 'q': for (let i=0;i<n.length;i+=4){cx+=n[i+2];cy+=n[i+3];pts.push([cx,cy]);} break;
+          case 'T': for (let i=0;i<n.length;i+=2){cx=n[i];cy=n[i+1];pts.push([cx,cy]);} break;
+          case 't': for (let i=0;i<n.length;i+=2){cx+=n[i];cy+=n[i+1];pts.push([cx,cy]);} break;
+          case 'A': for (let i=0;i<n.length;i+=7){cx=n[i+5];cy=n[i+6];pts.push([cx,cy]);} break;
+          case 'a': for (let i=0;i<n.length;i+=7){cx+=n[i+5];cy+=n[i+6];pts.push([cx,cy]);} break;
+          case 'Z': case 'z': cx=sx; cy=sy; break;
+        }
+      }
+      return pts;
+    }
+
+    function buildDotOverlay() {
+      const normalSvg = layerNormal.querySelector('svg');
+      if (!normalSvg) return;
+
+      const svgCTM = normalSvg.getScreenCTM();
+      if (!svgCTM) return;
+      const inv  = svgCTM.inverse();
+      const dotR = dotScreenRadius / svgCTM.a;
+
+      // Build a dot group and clone it into both xray and magnifier layers
+      function applyDots(targetSvg) {
+        if (!targetSvg) return;
+        const old = targetSvg.querySelector('.anchor-dot-group');
+        if (old) old.remove();
+        if (!anchorsVisible) return;
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'anchor-dot-group');
+        for (const path of normalSvg.querySelectorAll('path')) {
+          const d = path.getAttribute('d');
+          if (!d) continue;
+          const pCTM = path.getScreenCTM();
+          if (!pCTM) continue;
+          const m = inv.multiply(pCTM);
+          for (const [px, py] of extractAnchorPoints(d)) {
+            const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            c.setAttribute('cx', m.a * px + m.c * py + m.e);
+            c.setAttribute('cy', m.b * px + m.d * py + m.f);
+            c.setAttribute('r', dotR);
+            c.classList.add('anchor-dot');
+            g.appendChild(c);
+          }
+        }
+        targetSvg.appendChild(g);
+      }
+
+      applyDots(layerXray.querySelector('svg'));
+      applyDots(layerMagnifier.querySelector('svg'));
+    }
   </script>
 </body>
 </html>
